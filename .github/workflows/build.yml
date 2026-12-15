@@ -1,0 +1,73 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      # 毎回同じ署名にして、アプリを上書きインストールできるようにする
+      - name: Prepare signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/signing.keystore"
+            echo "SIGNING_KEYSTORE=$RUNNER_TEMP/signing.keystore" >> "$GITHUB_ENV"
+          else
+            echo "::warning::SIGNING_KEYSTORE_B64 が未設定のため、ビルドごとに署名が変わります"
+          fi
+
+      - name: Build
+        run: |
+          set -o pipefail
+          gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+
+      # 失敗したときはログを Releases の build-log に置いて確認できるようにする
+      - name: Publish build log on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete build-log --yes --cleanup-tag || true
+          tail -n 400 build.log > build-tail.log || echo "no log" > build-tail.log
+          gh release create build-log build-tail.log --prerelease \
+            --title "ビルド失敗ログ (ビルド ${{ github.run_number }})" \
+            --notes "ビルドに失敗したときのログ" --target "${{ github.sha }}"
+
+      - name: Collect APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk idea-judge.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: idea-judge-apk
+          path: idea-judge.apk
+
+      - name: Publish latest release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete build-log --yes --cleanup-tag || true
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest idea-judge.apk \
+            --title "最新版 (ビルド ${{ github.run_number }})" \
+            --notes "スマホでこのページを開き、idea-judge.apk をダウンロードしてインストールしてください。" \
+            --target "${{ github.sha }}"
