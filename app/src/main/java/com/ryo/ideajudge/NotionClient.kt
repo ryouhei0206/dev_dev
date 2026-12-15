@@ -29,7 +29,10 @@ data class Idea(
     val existing: String,
     val method: String,
     val memo: String,
+    val judgement: String,
 )
+
+private val JUDGED = listOf("採用", "保留", "却下")
 
 class NotionException(message: String) : Exception(message)
 
@@ -43,18 +46,33 @@ class NotionClient(private val token: String, databaseId: String) {
     private val json = "application/json; charset=utf-8".toMediaType()
 
     /** 判定が「未判定」のアイデアを総合点の高い順に全件取る */
-    suspend fun fetchUndecided(): List<Idea> = withContext(Dispatchers.IO) {
+    suspend fun fetchUndecided(): List<Idea> = query(
+        filter = JSONObject()
+            .put("property", "判定")
+            .put("select", JSONObject().put("equals", "未判定")),
+        sort = JSONObject().put("property", "総合点").put("direction", "descending"),
+    )
+
+    /** 判定済み(採用・保留・却下)のアイデアを、最後に変えた順に全件取る */
+    suspend fun fetchJudged(): List<Idea> {
+        val any = JSONArray()
+        JUDGED.forEach { v ->
+            any.put(JSONObject().put("property", "判定").put("select", JSONObject().put("equals", v)))
+        }
+        return query(
+            filter = JSONObject().put("or", any),
+            sort = JSONObject().put("timestamp", "last_edited_time").put("direction", "descending"),
+        )
+    }
+
+    private suspend fun query(filter: JSONObject, sort: JSONObject): List<Idea> = withContext(Dispatchers.IO) {
         val out = mutableListOf<Idea>()
         var cursor: String? = null
         do {
             val body = JSONObject()
                 .put("page_size", 100)
-                .put("filter", JSONObject()
-                    .put("property", "判定")
-                    .put("select", JSONObject().put("equals", "未判定")))
-                .put("sorts", JSONArray().put(JSONObject()
-                    .put("property", "総合点")
-                    .put("direction", "descending")))
+                .put("filter", filter)
+                .put("sorts", JSONArray().put(sort))
             if (cursor != null) body.put("start_cursor", cursor)
             val res = call("POST", "https://api.notion.com/v1/databases/$dbId/query", body)
             val results = res.optJSONArray("results") ?: JSONArray()
@@ -68,13 +86,24 @@ class NotionClient(private val token: String, databaseId: String) {
     suspend fun setJudgement(pageId: String, judgement: String, memo: String?) = withContext(Dispatchers.IO) {
         val props = JSONObject()
             .put("判定", JSONObject().put("select", JSONObject().put("name", judgement)))
-        if (memo != null) {
-            val rich = JSONArray()
-            if (memo.isNotEmpty()) rich.put(JSONObject().put("text", JSONObject().put("content", memo)))
-            props.put("メモ", JSONObject().put("rich_text", rich))
-        }
+        if (memo != null) props.put("メモ", richText(memo))
+        patch(pageId, props)
+    }
+
+    /** メモだけを書き込む。空文字ならメモを消す */
+    suspend fun setMemo(pageId: String, memo: String) = withContext(Dispatchers.IO) {
+        patch(pageId, JSONObject().put("メモ", richText(memo)))
+    }
+
+    private fun patch(pageId: String, props: JSONObject) {
         call("PATCH", "https://api.notion.com/v1/pages/$pageId", JSONObject().put("properties", props))
-        Unit
+    }
+
+    /** Notionは1つの文字列が2000文字までなので、長いメモは分けて送る */
+    private fun richText(text: String): JSONObject {
+        val rich = JSONArray()
+        text.chunked(2000).forEach { rich.put(JSONObject().put("text", JSONObject().put("content", it))) }
+        return JSONObject().put("rich_text", rich)
     }
 
     private fun call(method: String, url: String, body: JSONObject): JSONObject {
@@ -136,6 +165,7 @@ class NotionClient(private val token: String, databaseId: String) {
             existing = select("既存チェック"),
             method = select("手法"),
             memo = text("メモ"),
+            judgement = select("判定"),
         )
     }
 }

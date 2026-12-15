@@ -52,6 +52,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,7 +71,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 private const val DEFAULT_DB = "43770ef686bd81eb89e8d3371361efc9"
-private val Red = Color(0xFFE8251A)
+internal val Red = Color(0xFFE8251A)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -106,6 +107,8 @@ fun App(prefs: SharedPreferences) {
     var token by remember { mutableStateOf(prefs.getString("token", "").orEmpty()) }
     var dbId by remember { mutableStateOf(prefs.getString("db", DEFAULT_DB).orEmpty().ifBlank { DEFAULT_DB }) }
     var showSettings by remember { mutableStateOf(token.isBlank()) }
+    var review by remember { mutableStateOf(false) }
+    val drafts = remember { mutableStateMapOf<String, String>() }
 
     if (showSettings) {
         SettingsScreen(
@@ -120,8 +123,21 @@ fun App(prefs: SharedPreferences) {
             },
             onCancel = { showSettings = false },
         )
+    } else if (review) {
+        ReviewScreen(
+            token = token,
+            dbId = dbId,
+            drafts = drafts,
+            onOpenJudge = { review = false },
+            onOpenSettings = { showSettings = true },
+        )
     } else {
-        JudgeScreen(token = token, dbId = dbId, onOpenSettings = { showSettings = true })
+        JudgeScreen(
+            token = token,
+            dbId = dbId,
+            onOpenReview = { review = true },
+            onOpenSettings = { showSettings = true },
+        )
     }
 }
 
@@ -182,11 +198,11 @@ fun SettingsScreen(
     }
 }
 
-private fun Double?.fmt(): String =
+internal fun Double?.fmt(): String =
     this?.let { if (it % 1.0 == 0.0) it.toInt().toString() else String.format("%.2f", it) } ?: "–"
 
 @Composable
-fun JudgeScreen(token: String, dbId: String, onOpenSettings: () -> Unit) {
+fun JudgeScreen(token: String, dbId: String, onOpenReview: () -> Unit, onOpenSettings: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val client = remember(token, dbId) { NotionClient(token, dbId) }
@@ -312,6 +328,7 @@ fun JudgeScreen(token: String, dbId: String, onOpenSettings: () -> Unit) {
                 Text("${all.size}", fontSize = 30.sp, fontWeight = FontWeight.Bold)
                 Text(" 件 未判定", fontSize = 13.sp)
             }
+            ModeTabs(review = false, enabled = !busy, onJudge = {}, onReview = onOpenReview)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
