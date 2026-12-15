@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>魔王城の労災係</title>
+<meta name="claude:search" content="A short Japanese browser game about paperwork in a demon king's castle. The player reads injury claims from monsters hurt by a hero, stamps compensation, transfer or repair within a daily budget, and watches the hero climb a castle map each night for seven days. Illustrated tower at dusk in wine red and orange with white claim forms. A document-sorting management comedy with three endings.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <section id="castle" aria-label="城の地図">
+    <svg id="sky" viewBox="0 0 400 400" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+      <defs><linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b3283a"/><stop offset=".6" stop-color="#ff8a4c"/><stop offset="1" stop-color="#ffc877"/></linearGradient></defs>
+      <rect width="400" height="400" fill="url(#dusk)"/>
+      <circle cx="236" cy="62" r="40" fill="#cf4a3c"/>
+      <path d="M0 250Q60 190 120 232T250 214T400 236V400H0Z" fill="#c43d46"/>
+      <path d="M0 300Q90 250 170 290T330 276T400 292V400H0Z" fill="#8e2440"/>
+      <path id="dark" d="M0 0H400V400H0Z" fill="#260a24"/>
+    </svg>
+    <header>
+      <h1>魔王城の労災係</h1>
+      <p id="status"></p>
+    </header>
+    <div id="hp"><span id="hpname">勇者の体力</span><div id="hpbar"><i></i></div><b id="hpnum"></b></div>
+    <div id="tower"><div id="throne"></div><div id="floors"></div><div id="hero"></div></div>
+    <p id="look" aria-live="polite"></p>
+  </section>
+  <section id="desk" aria-live="polite"></section>
+</main>
+<script src="data.js"></script>
+<script src="engine.js"></script>
+<script src="art.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
