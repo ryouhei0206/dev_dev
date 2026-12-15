@@ -147,16 +147,17 @@ fun SettingsScreen(
     ) {
         Text("Notionとの接続", fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text(
-            "1. notion.so/profile/integrations で「新しいインテグレーション」を作る\n" +
-                "2. 表示された「内部インテグレーションシークレット」をコピーする\n" +
-                "3. Notionの「アイデア量産」ページの「…」→「接続」から、作ったインテグレーションを追加する\n" +
-                "4. コピーしたシークレットを下に貼り付けて保存する",
+            "おすすめ:パーソナルアクセストークン\n" +
+                "1. notion.so/developers/tokens を開き「New token」\n" +
+                "2. 名前を付け、Notion APIにチェックして作成\n" +
+                "3. 表示されたトークンをコピーし、下に貼り付けて保存\n\n" +
+                "(接続用トークンを使う場合は、「アイデア量産」ページの「…」→「接続」にも追加が必要)",
             fontSize = 15.sp,
         )
         OutlinedTextField(
             value = t,
             onValueChange = { t = it },
-            label = { Text("インテグレーションのシークレット") },
+            label = { Text("Notionのトークン") },
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -169,7 +170,7 @@ fun SettingsScreen(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        Text("シークレットはこのスマホの中だけに保存されます。", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+        Text("トークンはこのスマホの中だけに保存されます。", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(onClick = { onSave(t, d) }, enabled = t.isNotBlank(), modifier = Modifier.height(52.dp)) {
                 Text("保存", fontSize = 17.sp)
